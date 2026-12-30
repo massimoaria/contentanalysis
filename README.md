@@ -260,7 +260,7 @@ analysis <- analyze_scientific_content(
 #> Fetching Open Access metadata for 14 DOIs from OpenAlex...
 #> Successfully retrieved metadata for 14 references from OpenAlex
 #> Enriching CrossRef references with 32 PDF-parsed entries...
-#> Enriched 10 CrossRef references with PDF-parsed data
+#> Enriched 9 CrossRef references with PDF-parsed data
 ```
 
 This single function call:
@@ -306,14 +306,14 @@ analysis$summary
 #> [1] 33
 #> 
 #> $citations_matched_to_refs
-#> [1] 41
+#> [1] 43
 #> 
 #> $match_quality
 #> # A tibble: 2 × 3
 #>   match_confidence     n percentage
 #>   <chr>            <int>      <dbl>
-#> 1 high                41       83.7
-#> 2 no_match_author      8       16.3
+#> 1 high                43       87.8
+#> 2 no_match_author      6       12.2
 #> 
 #> $citation_type_used
 #> [1] "author_year"
@@ -373,6 +373,9 @@ Create interactive network visualizations showing how citations co-occur
 within your document:
 
 ``` r
+# The layout is computed in R by igraph, so seed it for a reproducible figure
+set.seed(20240101)
+
 # Create citation network
 network <- create_citation_network(
   citation_analysis_results = analysis,
@@ -485,15 +488,15 @@ cluster_desc$cluster_summary
 #>    section                         n_references top_terms                       
 #>    <chr>                                  <int> <chr>                           
 #>  1 Introduction                               5 learning, bagging, bagging pred…
-#>  2 Related work                               7 interpretable machine, interpre…
+#>  2 Related work                               8 interpretable machine, acm, bla…
 #>  3 Random forest extra information            5 forests, random forests, annals…
 #>  4 Visualization toolkits                     4 tree, forests, random forests, …
 #>  5 Size reduction                             4 adaptive, adaptive diagnostic, …
 #>  6 Rule extraction                            2 annals applied, applied, applie…
-#>  7 Local explanation                          2 box classifiers, classification…
+#>  7 Local explanation                          3 black, black box, box, models, …
 #>  8 Comparison study                           1 annals applied, applied, applie…
 #>  9 Experimental design                        3 bell, bell laboratories, labora…
-#> 10 Analysis                                   3 acm computing, computing survey…
+#> 10 Analysis                                   3 domains, domains acm, imbalance…
 
 # View detailed TF-IDF scores
 cluster_desc$cluster_descriptions
@@ -505,11 +508,11 @@ cluster_desc$cluster_descriptions
 #>  3 Introduction bagging predictors            2     1  0.04  2.30 0.0921
 #>  4 Introduction belmont                       1     1  0.04  2.30 0.0921
 #>  5 Introduction belmont wadsworth             2     1  0.04  2.30 0.0921
-#>  6 Introduction data                          1     1  0.04  2.30 0.0921
-#>  7 Introduction data mining                   2     1  0.04  2.30 0.0921
-#>  8 Introduction elements                      1     1  0.04  2.30 0.0921
-#>  9 Introduction elements statistical          2     1  0.04  2.30 0.0921
-#> 10 Introduction inference                     1     1  0.04  2.30 0.0921
+#>  6 Introduction elements                      1     1  0.04  2.30 0.0921
+#>  7 Introduction elements statistical          2     1  0.04  2.30 0.0921
+#>  8 Introduction inference                     1     1  0.04  2.30 0.0921
+#>  9 Introduction inference prediction          2     1  0.04  2.30 0.0921
+#> 10 Introduction learning data                 2     1  0.04  2.30 0.0921
 #> # ℹ 73 more rows
 ```
 
@@ -616,7 +619,7 @@ from [Google AI Studio](https://aistudio.google.com/apikey).
 Sys.setenv(GEMINI_API_KEY = "your-api-key-here")
 
 # Hybrid classification with progress bar
-moves_hybrid <- classify_rhetorical_moves(doc, use_llm = TRUE, model = "2.5-flash")
+moves_hybrid <- classify_rhetorical_moves(doc, use_llm = TRUE)
 
 # View the rhetorical flow of the paper
 moves_hybrid$summary$flow_pattern
@@ -737,8 +740,8 @@ head(analysis$citation_references_mapping[, c("citation_text_clean", "ref_author
 #>   <chr>                                    <chr>       <chr>    <chr>           
 #> 1 (Mitchell, 1997)                         Mitchell    1997     high            
 #> 2 (Breiman, Friedman, Olshen, & Stone, 19… Breiman     1984     high            
-#> 3 (Breiman, 2001)                          Breiman, L. 2001     high            
-#> 4 (see Breiman, 1996)                      Breiman, L. 1996     high            
+#> 3 (Breiman, 2001)                          Breiman     2001     high            
+#> 4 (see Breiman, 1996)                      Breiman     1996     high            
 #> 5 (Hastie, Tibshirani, & Friedman, 2009)   Hastie      2009     high            
 #> 6 (Hastie et al., 2009)                    Hastie      2009     high
 
@@ -746,7 +749,7 @@ head(analysis$citation_references_mapping[, c("citation_text_clean", "ref_author
 table(analysis$citation_references_mapping$match_confidence)
 #> 
 #>            high no_match_author 
-#>              41               8
+#>              43               6
 ```
 
 ### Finding citations to specific authors
@@ -773,8 +776,6 @@ if (!is.null(analysis$references_oa)) {
   # Analyze citation impact
   summary(analysis$references_oa$cited_by_count)
 }
-#>     Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
-#>    101.0    207.2   1153.5  12252.6   5411.2 123905.0
 ```
 
 ### Citations by section
