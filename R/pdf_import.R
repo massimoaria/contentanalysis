@@ -15,6 +15,158 @@ compute_y_tolerance <- function(y_values) {
 }
 
 
+#' Put the two fragments of small-caps words on the same line
+#'
+#' @description
+#' Poppler splits a word typeset in small capitals into the full-size initial
+#' and the reduced-size remainder (`"S"` and `"MITH"`). They share the baseline,
+#' but `y` is the top of the token, so the remainder has a larger `y` and may be
+#' assigned to a different line. This function gives the remainder the `y` of its
+#' initial, so that every later step sees them on the same line and
+#' `join_line_tokens()` can glue them.
+#'
+#' @details
+#' Only the remainder is moved, and only when it starts where a single uppercase
+#' letter ends, has the same baseline and is not taller. All other tokens keep
+#' their position: grouping whole lines by baseline instead would also move
+#' superscripts and footnote markers.
+#'
+#' Math subscripts such as the `"KL"` of `D_KL` look similar, but sit 1-2 units
+#' below the baseline and are short. A remainder that is 1 unit lower is thus
+#' accepted only if it has at least three letters.
+#'
+#' @param words Data frame from `pdftools::pdf_data()` for one page.
+#'
+#' @return The same data frame, with `y` adjusted for small-caps remainders.
+#'
+#' @keywords internal
+#' @noRd
+align_small_caps <- function(words) {
+  if (!all(c("x", "y", "width", "height", "text") %in% names(words))) {
+    return(words)
+  }
+
+  initials <- which(grepl("^[A-Z]$", words$text))
+  remainders <- which(grepl("^[A-Z]{2,}", words$text))
+  long_remainder <- grepl("^[A-Z]{3,}", words$text[remainders])
+  baseline <- words$y + words$height
+
+  for (i in initials) {
+    drop <- baseline[remainders] - baseline[i]
+    gap <- words$x[remainders] - (words$x[i] + words$width[i])
+    matches <- remainders[which(
+      gap >= -1 &
+        gap < 0.25 * words$height[i] &
+        words$height[remainders] <= words$height[i] &
+        # same size and a real space in the PDF: two words ("R API")
+        !(isTRUE(words[["space"]][i]) &
+            words$height[remainders] == words$height[i]) &
+        # coordinates are integers, so equal baselines may differ by 1
+        (drop %in% c(-1, 0) | (drop == 1 & long_remainder))
+    )]
+    if (length(matches) == 1) {
+      words$y[matches] <- words$y[i]
+    }
+  }
+
+  words
+}
+
+
+#' Join PDF word tokens of a single line into text
+#'
+#' @description
+#' Concatenates the word tokens returned by `pdftools::pdf_data()` for one
+#' line, deciding the separator from the horizontal geometry instead of
+#' inserting a space unconditionally.
+#'
+#' @details
+#' Journals frequently typeset author surnames, and sometimes section
+#' headings, in small capitals. Poppler splits such a word into two tokens,
+#' the full-size initial and the reduced-size remainder (e.g. `"S"` and
+#' `"MITH"`), which are adjacent on the page: the gap between them is
+#' essentially zero because no space character exists in the PDF. Joining
+#' every token with a space therefore invents a space and yields `"S MITH"`,
+#' which breaks author matching downstream.
+#'
+#' Two tokens are glued together only when all of the following hold:
+#' \itemize{
+#'   \item the horizontal gap is far smaller than a word space
+#'         (`gap < 0.25 * height`), allowing a small negative value for
+#'         rounding and glyph overhang; measured on typeset papers, real word
+#'         spaces sit at roughly `0.45 * height`, so the threshold keeps a
+#'         comfortable margin on both sides;
+#'   \item the tokens are not two words of the same size with a real space
+#'         between them (column `space` of `pdf_data()`, when available);
+#'   \item the left token is a single uppercase letter;
+#'   \item the right token starts with at least two uppercase letters;
+#'   \item the right token is not taller than the left one, which is the
+#'         typographic signature of small capitals.
+#' }
+#'
+#' The conjunction is deliberately narrow. A gap-only rule would also glue
+#' superscript citation markers to the preceding word (`"permutation."` +
+#' `"3"`), hiding them from `convert_superscript_citations()`, and would
+#' merge legitimate pairs such as `"A NEW"`, `"Table A B"` or `"AT&T Bell"`.
+#'
+#' @param line Data frame of tokens for one line, already ordered by `x`,
+#'   with at least a `text` column and optionally `x`, `width` and `height`.
+#'
+#' @return Character string with the line text.
+#'
+#' @keywords internal
+#' @noRd
+join_line_tokens <- function(line) {
+  n <- nrow(line)
+  if (n == 0) {
+    return("")
+  }
+  if (n == 1) {
+    return(line$text[1])
+  }
+
+  # Without geometry there is nothing to decide on: keep the legacy behaviour.
+  if (!all(c("x", "width") %in% names(line))) {
+    return(paste(line$text, collapse = " "))
+  }
+
+  left <- seq_len(n - 1)
+  right <- left + 1L
+
+  gaps <- line$x[right] - (line$x[left] + line$width[left])
+
+  if ("height" %in% names(line)) {
+    heights <- line$height
+  } else {
+    heights <- rep(12, n)
+  }
+  heights[is.na(heights)] <- 12
+  ref_height <- pmax(heights[left], heights[right])
+
+  # Same size and a real space in the PDF: two words ("R API"). The space alone
+  # is not enough, as some PDFs also have it inside small-caps words.
+  separate_words <- if ("space" %in% names(line)) {
+    line$space[left] %in% TRUE & heights[right] == heights[left]
+  } else {
+    FALSE
+  }
+
+  glue <- !is.na(gaps) &
+    !separate_words &
+    gaps >= -1 &
+    gaps < 0.25 * ref_height &
+    grepl("^[A-Z]$", line$text[left]) &
+    grepl("^[A-Z]{2,}", line$text[right]) &
+    heights[right] <= heights[left]
+
+  parts <- character(2 * n - 1)
+  parts[seq(1, 2 * n - 1, by = 2)] <- line$text
+  parts[seq(2, 2 * n - 2, by = 2)] <- ifelse(glue, "", " ")
+
+  paste0(parts, collapse = "")
+}
+
+
 #' Reconstruct text from PDF data with structure preservation
 #'
 #' @param column_data Data frame from pdftools::pdf_data() for a column/page
@@ -51,7 +203,7 @@ reconstruct_text_structured <- function(
   line_results <- lapply(lines, function(line) {
     line <- line[order(line$x), ]
 
-    line_text <- paste(line$text, collapse = " ")
+    line_text <- join_line_tokens(line)
     line_text <- trimws(line_text)
 
     avg_font_size <- mean(line$font_size, na.rm = TRUE)
@@ -331,7 +483,7 @@ strip_first_page_footer <- function(page_data) {
   for (line_y in sort(as.numeric(names(lines_by_y)))) {
     line <- lines_by_y[[as.character(line_y)]]
     line <- line[order(line$x), ]
-    line_text <- paste(line$text, collapse = " ")
+    line_text <- join_line_tokens(line)
 
     # Detect footer markers
     is_footer_line <- grepl(
@@ -433,7 +585,7 @@ strip_first_page_header <- function(page_data) {
   for (line_y_str in names(lines_by_y)[order(as.numeric(names(lines_by_y)))]) {
     line <- lines_by_y[[line_y_str]]
     line <- line[order(line$x), ]
-    line_text <- paste(line$text, collapse = " ")
+    line_text <- join_line_tokens(line)
 
     for (marker in body_markers) {
       if (grepl(marker, line_text, perl = TRUE)) {
@@ -719,6 +871,9 @@ pdf2txt_multicolumn_safe <- function(
   tryCatch(
     {
       data_list <- pdftools::pdf_data(file)
+
+      # Must run before any step that groups words into lines
+      data_list <- lapply(data_list, align_small_caps)
 
       # Remove running headers from page data (before text reconstruction)
       data_list <- strip_page_running_headers(data_list)

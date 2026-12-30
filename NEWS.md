@@ -1,3 +1,11 @@
+# contentanalysis (development version)
+
+* Fixed PDF import of names typeset in small capitals (#5). Poppler splits such
+  a word into a full-size initial and a reduced-size remainder (`"S"` + `"MITH"`),
+  which were joined with a space (`S MITH`) or even placed on different lines.
+  The two fragments are now recognised from their position and size on the page
+  and glued back together, so that author names such as `SMITH` can be matched.
+
 # contentanalysis 1.1.2
 
 * Internet resources now fail gracefully, as required by CRAN policy:
