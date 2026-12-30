@@ -1,3 +1,11 @@
+# contentanalysis (development version)
+
+* Fixed PDF import of names typeset in small capitals (#5). Poppler splits such
+  a word into a full-size initial and a reduced-size remainder (`"S"` + `"MITH"`),
+  which were joined with a space (`S MITH`) or even placed on different lines.
+  The two fragments are now recognised from their position and size on the page
+  and glued back together, so that author names such as `SMITH` can be matched.
+
 # contentanalysis 1.1.2
 
 * Internet resources now fail gracefully, as required by CRAN policy:
@@ -10,14 +18,6 @@
     * The default model is now `"flash-latest"`, the alias maintained by Google for the current Flash model, instead of the deprecated `"2.5-flash"`. A specific version can still be set for reproducibility
     * If the requested model has been retired, `gemini_content_ai()` switches to one that is currently available and reports the change with a message
 * Fixed `process_large_pdf()` failing when `model` was not specified
-
-* Fixed PDF import of names typeset in small capitals (#5). Poppler splits such
-  a word into a full-size initial and a reduced-size remainder (`"S"` + `"MITH"`),
-  and the extracted line was rebuilt by joining every word token with a space,
-  inserting a space that does not exist in the document. Tokens are now joined
-  using their horizontal geometry: fragments that abut on the page and carry the
-  typographic signature of small capitals are glued back together, so author
-  names such as `SMITH` and `CRONIN` are matched correctly.
 
 # contentanalysis 1.1.1
 
