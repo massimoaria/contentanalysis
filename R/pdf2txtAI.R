@@ -8,8 +8,10 @@
 #' @param docs Character vector. Path(s) to document file(s) to be processed. Default is NULL.
 #' @param prompt Character. The prompt/instruction for the AI model.
 #'   Default is "Explain these images".
-#' @param model Character. The Gemini model version to use. Default is "2.5-flash".
-#'   Options include "2.5-flash", etc.
+#' @param model Character. The Gemini model to use, with or without the "gemini-"
+#'   prefix. Default is "flash-latest", an alias maintained by Google that always
+#'   points to the current Flash model. Use a specific version (e.g., "3.8-flash")
+#'   for reproducible results. See Details.
 #' @param image_type Character. The image MIME type. Default is "png".
 #' @param retry_503 Integer. Number of retry attempts for HTTP 503 errors. Default is 5.
 #' @param api_key Character. Google Gemini API key. If NULL, uses the
@@ -35,6 +37,11 @@
 #' }
 #'
 #' Supported document types: PDF, TXT, HTML, CSV, RTF
+#'
+#' Google regularly retires Gemini models. If the requested model is no longer
+#' available (HTTP 404), the function looks up the models currently offered by the
+#' API, switches to a current one (of the same family, when possible) and reports
+#' the change with a message.
 #'
 #' @examples
 #' \dontrun{
@@ -68,7 +75,7 @@ gemini_content_ai <- function(
   image = NULL,
   docs = NULL,
   prompt = "Explain these images",
-  model = "2.5-flash",
+  model = "flash-latest",
   image_type = "png",
   retry_503 = 5,
   api_key = NULL,
@@ -131,12 +138,8 @@ gemini_content_ai <- function(
   #   seed = 1234
   # )
 
-  # Build URL
-  model_query <- paste0("gemini-", model, ":generateContent")
-  url <- paste0(
-    "https://generativelanguage.googleapis.com/v1beta/models/",
-    model_query
-  )
+  # Accept model names with or without prefix
+  model <- sub("^(models/)?gemini-", "", model)
   if (is.null(api_key)) {
     api_key <- Sys.getenv("GEMINI_API_KEY")
   }
@@ -233,8 +236,13 @@ gemini_content_ai <- function(
   )
 
   # Retry loop
-  for (attempt in seq_len(retry_503)) {
+  tried_models <- model
+  attempt <- 0
+  while (attempt < retry_503) {
+    attempt <- attempt + 1
+
     # Build and send request
+    url <- paste0(gemini_models_url(), "/gemini-", model, ":generateContent")
     req <- request(url) %>%
       req_url_query(key = api_key) %>%
       req_headers("Content-Type" = "application/json") %>%
@@ -252,10 +260,10 @@ gemini_content_ai <- function(
       }
     )
 
-    # # Handle connection-level error
-    # if (is.list(resp) && isTRUE(resp$error)) {
-    #   return(resp$message)
-    # }
+    # Connection-level error (no HTTP status, e.g. no Internet connection)
+    if (is.na(resp$status_code)) {
+      return(resp$message)
+    }
 
     # Retry on HTTP 503 or 429
     if (resp$status_code %in% c(429, 503)) {
@@ -280,6 +288,26 @@ gemini_content_ai <- function(
           )
         )
       }
+    }
+
+    # Model retired or unknown: switch to a model that is currently available
+    if (resp$status_code == 404) {
+      current_model <- find_current_gemini_model(api_key, tried_models)
+      if (is.null(current_model)) {
+        return(paste0(
+          "ERROR: HTTP 404: Gemini model '", model, "' is not available. ",
+          "See https://ai.google.dev/gemini-api/docs/models for the current ",
+          "models and set the model argument accordingly."
+        ))
+      }
+      message(
+        "Gemini model '", model, "' is not available. Using '",
+        current_model, "' instead."
+      )
+      model <- current_model
+      tried_models <- c(tried_models, model)
+      attempt <- 0
+      next
     }
 
     # HTTP errors
@@ -318,6 +346,69 @@ gemini_content_ai <- function(
   }
 }
 
+#' Base URL of the Gemini models endpoint
+#'
+#' @keywords internal
+#' @noRd
+gemini_models_url <- function() {
+  "https://generativelanguage.googleapis.com/v1beta/models"
+}
+
+
+#' Find a Gemini model that is currently available
+#'
+#' Queries the list of models offered by the Gemini API and picks a replacement
+#' for a model that is no longer available. The "-latest" aliases maintained by
+#' Google are preferred, starting from the family of the requested model; if none
+#' is available, the most recent stable Flash model is used.
+#'
+#' @param api_key Character. Google Gemini API key.
+#' @param tried Character vector. Models already tried (without the "gemini-"
+#'   prefix); the first one is the model requested by the user.
+#'
+#' @return Model name without the "gemini-" prefix, or NULL if the list cannot be
+#'   retrieved or no suitable model is found.
+#'
+#' @keywords internal
+#' @noRd
+find_current_gemini_model <- function(api_key, tried) {
+  models <- tryCatch(
+    {
+      resp <- request(gemini_models_url()) %>%
+        req_url_query(pageSize = 1000) %>%
+        req_headers("x-goog-api-key" = api_key) %>%
+        req_perform()
+      resp_body_json(resp)$models
+    },
+    error = function(e) NULL
+  )
+
+  can_generate <- vapply(
+    models,
+    function(m) "generateContent" %in% unlist(m$supportedGenerationMethods),
+    logical(1)
+  )
+  available <- vapply(models[can_generate], function(m) m$name, character(1))
+  available <- sub("^models/gemini-", "", available)
+
+  aliases <- c("flash-latest", "flash-lite-latest", "pro-latest")
+  family <- stringr::str_extract(tried[1], "flash-lite|flash|pro")
+  if (!is.na(family)) {
+    aliases <- unique(c(paste0(family, "-latest"), aliases))
+  }
+
+  stable_flash <- grep("^[0-9.]+-flash$", available, value = TRUE)
+  versions <- numeric_version(sub("-flash$", "", stable_flash), strict = FALSE)
+  stable_flash <- stable_flash[order(versions, decreasing = TRUE)]
+
+  candidates <- setdiff(
+    c(aliases[aliases %in% available], stable_flash),
+    tried
+  )
+  if (length(candidates) == 0) NULL else candidates[1]
+}
+
+
 #' Process Large PDF Documents with Google Gemini AI
 #'
 #' Split a large PDF into chunks and process each chunk with Google Gemini AI to extract
@@ -328,8 +419,9 @@ gemini_content_ai <- function(
 #' @param api_key Character. Google Gemini API key.
 #' @param pages_per_chunk Integer. Number of pages to include in each chunk. Default is 4.
 #'   Lower values may help with very dense documents or API rate limits.
-#' @param model Character. The Gemini model version to use. Options are:
-#'  "2.5-flash" and "2.5-flash-lite. Default is "2.5-flash".
+#' @param model Character. The Gemini model to use. Default is "flash-latest",
+#'   which always points to the current Flash model. See
+#'   \code{\link{gemini_content_ai}} for details.
 #'
 #' @return List of character vectors, one element per chunk, containing the extracted
 #'   and formatted text in markdown format. Returns NULL if processing fails.
@@ -384,7 +476,7 @@ gemini_content_ai <- function(
 #'   pdf_path = "very_large_document.pdf",
 #'   api_key = Sys.getenv("GEMINI_API_KEY"),
 #'   pages_per_chunk = 3,
-#'   model = "2.5-flash"
+#'   model = "flash-lite-latest"
 #' )
 #'
 #' # Combine all chunks into single text
@@ -401,7 +493,7 @@ process_large_pdf <- function(
   pdf_path,
   api_key,
   pages_per_chunk = 4,
-  model = c("2.5-flash", "2.5-flash-lite")
+  model = "flash-latest"
 ) {
   # Wrap entire function in tryCatch
   tryCatch(

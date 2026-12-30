@@ -8,7 +8,7 @@ process_large_pdf(
   pdf_path,
   api_key,
   pages_per_chunk = 4,
-  model = c("2.5-flash", "2.5-flash-lite")
+  model = "flash-latest"
 )
 }
 \arguments{
@@ -19,8 +19,9 @@ process_large_pdf(
 \item{pages_per_chunk}{Integer. Number of pages to include in each chunk. Default is 4.
 Lower values may help with very dense documents or API rate limits.}
 
-\item{model}{Character. The Gemini model version to use. Options are:
-"2.5-flash" and "2.5-flash-lite. Default is "2.5-flash".}
+\item{model}{Character. The Gemini model to use. Default is "flash-latest",
+which always points to the current Flash model. See
+\code{\link{gemini_content_ai}} for details.}
 }
 \value{
 List of character vectors, one element per chunk, containing the extracted
@@ -81,7 +82,7 @@ result <- process_large_pdf(
   pdf_path = "very_large_document.pdf",
   api_key = Sys.getenv("GEMINI_API_KEY"),
   pages_per_chunk = 3,
-  model = "2.5-flash"
+  model = "flash-lite-latest"
 )
 
 # Combine all chunks into single text

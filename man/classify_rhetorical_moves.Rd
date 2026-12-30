@@ -7,7 +7,7 @@
 classify_rhetorical_moves(
   text,
   api_key = NULL,
-  model = "2.5-flash",
+  model = "flash-latest",
   use_llm = TRUE,
   batch_size = 20
 )
@@ -20,7 +20,7 @@ rhetorical move taxonomy.}
 \item{api_key}{Character or NULL. Google Gemini API key. If NULL, uses the
 \code{GEMINI_API_KEY} environment variable.}
 
-\item{model}{Character. Gemini model version. Default is "2.5-flash".}
+\item{model}{Character. Gemini model version. Default is "flash-latest".}
 
 \item{use_llm}{Logical. If TRUE (default), uses Gemini LLM for classification
 in addition to rule-based methods. Set to FALSE for rule-based only.}
