@@ -400,7 +400,7 @@ For higher accuracy, the function can combine rule-based detection with LLM clas
 Sys.setenv(GEMINI_API_KEY = "your-api-key-here")
 
 # Hybrid classification with progress bar
-moves_hybrid <- classify_rhetorical_moves(doc, use_llm = TRUE, model = "2.5-flash")
+moves_hybrid <- classify_rhetorical_moves(doc, use_llm = TRUE)
 
 # View the rhetorical flow of the paper
 moves_hybrid$summary$flow_pattern
