@@ -448,7 +448,7 @@ enrich_crossref_with_pdf <- function(crossref_refs, pdf_refs) {
 #' @param rhetorical_moves Logical. If TRUE, classifies rhetorical moves using
 #'   Gemini LLM + rule-based approach. Requires GEMINI_API_KEY. Default is FALSE.
 #' @param rhetorical_model Character. Gemini model for rhetorical move classification.
-#'   Default is "2.5-flash".
+#'   Default is "flash-latest".
 #'
 #' @return List with class "enhanced_scientific_content_analysis" containing:
 #'   \itemize{
@@ -532,7 +532,7 @@ analyze_scientific_content <- function(
   use_sections_for_citations = "auto",
   n_segments_citations = 10,
   rhetorical_moves = FALSE,
-  rhetorical_model = "2.5-flash"
+  rhetorical_model = "flash-latest"
 ) {
   # Configure OpenAlex API key
   # Priority: 1) explicit parameter, 2) OPENALEX_API_KEY env var, 3) openalexR defaults
@@ -1208,9 +1208,17 @@ analyze_scientific_content <- function(
           ))
 
           if (!is.null(dois) && length(dois) > 0) {
-            references_oa <- safe_oa_fetch(
-              entity = "works",
-              doi = dois
+            # OpenAlex only enriches the CrossRef data: if it is unavailable,
+            # carry on without it
+            references_oa <- tryCatch(
+              safe_oa_fetch(
+                entity = "works",
+                doi = dois
+              ),
+              error = function(e) {
+                message("OpenAlex metadata not available: ", e$message)
+                NULL
+              }
             )
           }
 
@@ -1238,7 +1246,7 @@ analyze_scientific_content <- function(
         }
       },
       error = function(e) {
-        warning(paste("Failed to retrieve from CrossRef:", e$message))
+        message("Failed to retrieve from CrossRef: ", e$message)
       }
     )
   }
@@ -1284,7 +1292,13 @@ analyze_scientific_content <- function(
   ) {
     message("Parsing references from text...")
     parsed_references <- parse_references_section(references_section) %>%
-      mutate(ref_source = "parsed", doi = NA_character_)
+      # same columns as the CrossRef branch, so that downstream code does not
+      # depend on whether the API was reachable
+      mutate(
+        ref_journal = NA_character_,
+        ref_source = "parsed",
+        doi = NA_character_
+      )
   }
 
   if (
