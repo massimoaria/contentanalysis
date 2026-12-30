@@ -10,7 +10,10 @@ get_example_paper(example = "example_paper.pdf")
 \item{example}{Character string. Name of example file (default: "example_paper.pdf")}
 }
 \value{
-Path to example file if it exists, otherwise downloads it from GitHub
+Path to the example file. If the file is not included in the package
+installation, it is downloaded from GitHub to a temporary directory. If the
+download fails (e.g., no Internet connection), an informative message is
+issued and \code{NULL} is returned invisibly.
 }
 \description{
 Returns the path to the example paper included in the package source

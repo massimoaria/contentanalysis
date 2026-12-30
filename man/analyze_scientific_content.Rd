@@ -20,7 +20,7 @@ analyze_scientific_content(
   use_sections_for_citations = "auto",
   n_segments_citations = 10,
   rhetorical_moves = FALSE,
-  rhetorical_model = "2.5-flash"
+  rhetorical_model = "flash-latest"
 )
 }
 \arguments{
@@ -64,7 +64,7 @@ Get a free key at \url{https://openalex.org/}.}
 Gemini LLM + rule-based approach. Requires GEMINI_API_KEY. Default is FALSE.}
 
 \item{rhetorical_model}{Character. Gemini model for rhetorical move classification.
-Default is "2.5-flash".}
+Default is "flash-latest".}
 }
 \value{
 List with class "enhanced_scientific_content_analysis" containing:

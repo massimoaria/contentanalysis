@@ -121,7 +121,7 @@ parse_move_response <- function(response, n_sentences) {
 apply_llm_based_moves <- function(
   sentences_df,
   api_key = NULL,
-  model = "2.5-flash",
+  model = "flash-latest",
   batch_size = 20
 ) {
   if (is.null(api_key) || api_key == "") {

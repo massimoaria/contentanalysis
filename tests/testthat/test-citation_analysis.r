@@ -500,15 +500,69 @@ test_that("analyze_scientific_content handles CrossRef failure gracefully", {
     References = "Smith, J. (2020). Paper."
   )
 
-  expect_warning(
-    result <- analyze_scientific_content(
-      text_list,
-      doi = "10.1234/test"
+  expect_no_warning(
+    expect_message(
+      result <- analyze_scientific_content(
+        text_list,
+        doi = "10.1234/test"
+      ),
+      "Failed to retrieve from CrossRef"
     )
   )
 
   # Should fall back to parsing from text
   expect_type(result, "list")
+})
+
+test_that("parsed_references has the same core columns when CrossRef is unavailable", {
+  # get_crossref_references() returns NULL when the API cannot be reached
+  local_mocked_bindings(
+    get_crossref_references = function(doi, mailto) NULL,
+    .package = "contentanalysis"
+  )
+
+  result <- suppressMessages(analyze_scientific_content(
+    list(
+      Full_text = "Research by Smith (2020) demonstrates the approach.",
+      References = "Smith, J. (2020). Important paper. Journal of Research."
+    ),
+    doi = "10.1234/test"
+  ))
+
+  expect_equal(nrow(result$parsed_references), 1)
+  expect_true(all(
+    c("ref_first_author", "ref_year", "ref_journal", "ref_source", "doi") %in%
+      names(result$parsed_references)
+  ))
+  expect_equal(result$parsed_references$ref_source, "parsed")
+})
+
+test_that("CrossRef references are kept when OpenAlex is unavailable", {
+  local_mocked_bindings(
+    get_crossref_references = function(doi, mailto) {
+      data.frame(
+        key = "ref1", doi = "10.1234/ref", article_title = "Test Article",
+        author = "Smith", year = "2020", journal = "Journal", volume = "10",
+        first_page = "100", ref_full = NA_character_
+      )
+    },
+    safe_oa_fetch = function(...) stop("OpenAlex down"),
+    .package = "contentanalysis"
+  )
+
+  expect_no_warning(
+    expect_message(
+      result <- analyze_scientific_content(
+        list(Full_text = "Research by Smith (2020) demonstrates the approach."),
+        doi = "10.1234/test"
+      ),
+      "OpenAlex metadata not available"
+    )
+  )
+
+  expect_null(result$references_oa)
+  expect_equal(result$parsed_references$ref_source, "crossref")
+  expect_equal(result$parsed_references$ref_journal, "Journal")
 })
 
 # ============================================================================

@@ -1,4 +1,15 @@
-# contentanalysis (development version)
+# contentanalysis 1.1.2
+
+* Internet resources now fail gracefully, as required by CRAN policy:
+    * `analyze_scientific_content()` always includes the `ref_journal` column in a non-empty `parsed_references`, also when CrossRef is not available and references are parsed from the document text. Previously the column was missing, which broke the vignette
+    * `analyze_scientific_content()` reports CrossRef and OpenAlex failures with a message instead of a warning
+    * `get_example_paper()` issues a message and returns `NULL` instead of an error when the example paper cannot be downloaded
+    * `gemini_content_ai()` returns an error message instead of failing when there is no Internet connection
+    * The vignette no longer accesses Internet resources when it is built on CRAN
+* The Gemini functions no longer depend on a specific model version:
+    * The default model is now `"flash-latest"`, the alias maintained by Google for the current Flash model, instead of the deprecated `"2.5-flash"`. A specific version can still be set for reproducibility
+    * If the requested model has been retired, `gemini_content_ai()` switches to one that is currently available and reports the change with a message
+* Fixed `process_large_pdf()` failing when `model` was not specified
 
 * Fixed PDF import of names typeset in small capitals (#5). Poppler splits such
   a word into a full-size initial and a reduced-size remainder (`"S"` + `"MITH"`),
