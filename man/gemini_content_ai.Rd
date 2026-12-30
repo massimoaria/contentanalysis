@@ -8,7 +8,7 @@ gemini_content_ai(
   image = NULL,
   docs = NULL,
   prompt = "Explain these images",
-  model = "2.5-flash",
+  model = "flash-latest",
   image_type = "png",
   retry_503 = 5,
   api_key = NULL,
@@ -23,8 +23,10 @@ gemini_content_ai(
 \item{prompt}{Character. The prompt/instruction for the AI model.
 Default is "Explain these images".}
 
-\item{model}{Character. The Gemini model version to use. Default is "2.5-flash".
-Options include "2.5-flash", etc.}
+\item{model}{Character. The Gemini model to use, with or without the "gemini-"
+prefix. Default is "flash-latest", an alias maintained by Google that always
+points to the current Flash model. Use a specific version (e.g., "3.8-flash")
+for reproducible results. See Details.}
 
 \item{image_type}{Character. The image MIME type. Default is "png".}
 
@@ -60,6 +62,11 @@ The function handles various error scenarios including:
 }
 
 Supported document types: PDF, TXT, HTML, CSV, RTF
+
+Google regularly retires Gemini models. If the requested model is no longer
+available (HTTP 404), the function looks up the models currently offered by the
+API, switches to a current one (of the same family, when possible) and reports
+the change with a message.
 }
 \examples{
 \dontrun{

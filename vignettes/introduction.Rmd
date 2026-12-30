@@ -14,11 +14,21 @@ editor_options:
 ---
 
 ```{r, include = FALSE}
+# The examples need Internet resources (GitHub, CrossRef, OpenAlex). They are
+# never run on CRAN, and are skipped if the example paper cannot be retrieved.
+run_examples <- identical(Sys.getenv("NOT_CRAN"), "true") &&
+  !is.null(contentanalysis::get_example_paper())
+
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
-  eval = TRUE  # Set to TRUE if you want to run the examples
+  eval = run_examples
 )
+```
+
+```{r, echo = FALSE, eval = !run_examples, results = "asis"}
+cat("*The examples in this vignette use Internet resources that were not",
+    "accessed when it was built, so the code is shown without its output.*")
 ```
 
 ```{r setup}
@@ -107,9 +117,8 @@ The growing success of Machine Learning (ML) is making significant improvements 
 The aim of this research is twofold. We present a survey about interpretative proposal for Random Forest and then we perform a machine learning experiment providing a comparison between two methodologies, inTrees, and NodeHarvest, that represent the main approaches in the rule extraction framework. The proposed experiment compares methods performance on six real datasets covering different data characteristics: n. of observations, balanced/unbalanced response, the presence of categorical and numerical predictors. This study contributes to picture a review of the methods and tools proposed for ensemble tree interpretation, and identify, in the class of rule extraction approaches, the best proposal.
 
 ```{r download}
-# Download example paper
-paper_url <- "https://raw.githubusercontent.com/massimoaria/contentanalysis/master/inst/examples/example_paper.pdf"
-download.file(paper_url, destfile = "example_paper.pdf", mode = "wb")
+# Get the path to the example paper (downloaded from GitHub if needed)
+paper_path <- get_example_paper()
 ```
 
 ## PDF Import and Section Detection
@@ -118,7 +127,7 @@ download.file(paper_url, destfile = "example_paper.pdf", mode = "wb")
 
 ```{r import-basic}
 # Import with automatic section detection
-doc <- pdf2txt_auto("example_paper.pdf", n_columns = 2, citation_type = "author_year")
+doc <- pdf2txt_auto(paper_path, n_columns = 2, citation_type = "author_year")
 
 # Check what sections were detected
 names(doc)
@@ -133,13 +142,13 @@ For papers with specific layouts:
 
 ```{r import-manual, eval=FALSE}
 # Single column
-doc_single <- pdf2txt_auto("example_paper.pdf", n_columns = 1)
+doc_single <- pdf2txt_auto(paper_path, n_columns = 1)
 
 # Three columns
-doc_three <- pdf2txt_auto("example_paper.pdf", n_columns = 3)
+doc_three <- pdf2txt_auto(paper_path, n_columns = 3)
 
 # Without section splitting
-text_only <- pdf2txt_auto("example_paper.pdf", sections = FALSE)
+text_only <- pdf2txt_auto(paper_path, sections = FALSE)
 ```
 
 ## Comprehensive Content Analysis with API Enrichment
@@ -517,7 +526,7 @@ dist %>%
 
 ### Visualization
 
-```{r plot, fig.width=8, fig.height=5, eval=TRUE}
+```{r plot, fig.width=8, fig.height=5}
 # Interactive plot
 plot_word_distribution(
   dist,

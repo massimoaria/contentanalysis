@@ -13,7 +13,7 @@
 #'   rhetorical move taxonomy.
 #' @param api_key Character or NULL. Google Gemini API key. If NULL, uses the
 #'   \code{GEMINI_API_KEY} environment variable.
-#' @param model Character. Gemini model version. Default is "2.5-flash".
+#' @param model Character. Gemini model version. Default is "flash-latest".
 #' @param use_llm Logical. If TRUE (default), uses Gemini LLM for classification
 #'   in addition to rule-based methods. Set to FALSE for rule-based only.
 #' @param batch_size Integer. Number of sentences per Gemini API call. Default is 20.
@@ -70,7 +70,7 @@
 classify_rhetorical_moves <- function(
   text,
   api_key = NULL,
-  model = "2.5-flash",
+  model = "flash-latest",
   use_llm = TRUE,
   batch_size = 20
 ) {
